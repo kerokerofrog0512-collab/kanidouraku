@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>永遠にカニを育てて売るゲーム</title>
+    <style>
+        :root {
+            --primary-color: #ff4d4d;
+            --bg-color: #e0f7fa;
+            --panel-bg: rgba(255, 255, 255, 0.9);
+            --font-main: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-main);
+            background-color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            max-height: 800px;
+            background-color: var(--bg-color);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* ヘッダー */
+        #header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 80px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.3), transparent);
+            z-index: 10;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+
+        #money-display {
+            font-size: 32px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.4);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        /* メインエリア（水槽） */
+        #main-view {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: linear-gradient(to bottom, #4fc3f7, #0288d1);
+        }
+
+        .crab {
+            position: absolute;
+            font-size: 40px;
+            transition: all 1s ease;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .crab.baby { font-size: 30px; }
+        .crab.adult { font-size: 60px; }
+
+        .growth-bar-container {
+            width: 40px;
+            height: 6px;
+            background: #eee;
+            border-radius: 3px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .growth-bar {
+            height: 100%;
+            background: #4caf50;
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* 餌 */
+        .food {
+            position: absolute;
+            font-size: 24px;
+            pointer-events: none;
+            animation: fall 2s linear forwards;
+        }
+
+        @keyframes fall {
+            0% { transform: translateY(-50px); opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(600px); opacity: 0; }
+        }
+
+        /* 下部メニュー */
+        #bottom-menu {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            background: rgba(255,255,255,0.8);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-top: 4px solid var(--primary-color);
+            z-index: 20;
+        }
+
+        .menu-btn {
+            width: 80px;
+            height: 80px;
+            background: #fff;
+            border: 2px solid #ccc;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+            transition: transform 0.1s;
+        }
+
+        .menu-btn:active { transform: scale(0.9); }
+        .menu-btn .icon { font-size: 30px; margin-bottom: 5px; }
+
+        /* 各施設オーバーレイ */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-color);
+            z-index: 30;
+            display: none;
+            flex-direction: column;
+            padding: 100px 20px 140px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        .overlay h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        .facility-item {
+            background: #fff;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .btn-buy, .btn-sell, .btn-loan {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-buy:disabled, .btn-sell:disabled {
+            background: #ccc;
+        }
+
+        #btn-back {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 40px;
+            background: #555;
+            color: white;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 40;
+        }
+
+        /* ゲームオーバー */
+        #game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        #game-over h1 { font-size: 48px; color: red; }
+        #game-over button {
+            margin-top: 20px;
+            padding: 10px 30px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        /* 借金表示 */
+        #loan-status {
+            font-size: 24px;
+            color: red;
+            text-align: center;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        /* 餌やりボタン */
+        #feed-controls {
+            position: absolute;
+            bottom: 130px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 15;
+        }
+
+        .feed-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 4px solid white;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .feed-normal { background: #ffa726; }
+        .feed-premium { background: #ab47bc; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="header">
+        <div id="money-display">¥2,500</div>
+    </div>
+
+    <div id="main-view">
+        <!-- カニたちがここに表示される -->
+    </div>
+
+    <div id="feed-controls">
+        <div class="feed-btn feed-normal" onclick="dropFood('normal')">
+            <span>🦐</span>
+            <span style="font-size: 10px;">¥400</span>
+        </div>
+        <div class="feed-btn feed-premium" onclick="dropFood('premium')">
+            <span>🍖</span>
+            <span style="font-size: 10px;">¥1500</span>
+        </div>
+    </div>
+
+    <div id="bottom-menu">
+        <div class="menu-btn" onclick="showOverlay('shop')">
+            <span class="icon">🏪</span>
+            <span>市場</span>
+        </div>
+        <div class="menu-btn" onclick="showOverlay('seller')">
+            <span class="icon">🦀</span>
+            <span>カニ屋さん</span>
+        </div>
+        <div class="menu-btn" onclick="showOverlay('loan')">
+            <span class="icon">💸</span>
+            <span>消費者金融</span>
+        </div>
+    </div>
+
+    <!-- 市場オーバーレイ -->
+    <div id="overlay-shop" class="overlay">
+        <h2>市場</h2>
+        <div class="facility-item">
+            <div>
+                <strong>赤ちゃんカニ</strong><br>
+                <small>1匹 ¥150</small>
+            </div>
+            <button class="btn-buy" onclick="buyCrab()">購入</button>
+        </div>
+    </div>
+
+    <!-- カニ屋さんオーバーレイ -->
+    <div id="overlay-seller" class="overlay">
+        <h2>カニ屋さん</h2>
+        <div id="sell-list">
+            <!-- 出荷可能なカニがここに表示される -->
+        </div>
+    </div>
+
+    <!-- 消費者金融オーバーレイ -->
+    <div id="overlay-loan" class="overlay">
+        <h2>消費者金融</h2>
+        <div id="loan-status">借金: ¥0</div>
+        <div class="facility-item">
+            <div>
+                <strong>お金を借りる</strong><br>
+                <small>1回 ¥5,000</small>
+            </div>
+            <button class="btn-loan" onclick="borrowMoney()">借金する</button>
+        </div>
+        <div class="facility-item">
+            <div>
+                <strong>借金を返す</strong><br>
+                <small>¥5,000返済</small>
+            </div>
+            <button class="btn-loan" style="background: #4caf50;" onclick="repayMoney()">返済する</button>
+        </div>
+    </div>
+
+    <button id="btn-back" style="display:none;" onclick="hideOverlay()">メインに戻る</button>
+
+    <div id="game-over">
+        <h1>GAME OVER</h1>
+        <p>借金が5万円に達しました...</p>
+        <button onclick="location.reload()">再挑戦</button>
+    </div>
+</div>
+
+<script>
+    // ゲーム状態
+    let state = {
+        money: 2500,
+        debt: 0,
+        crabs: [],
+        nextId: 0
+    };
+
+    const CONFIG = {
+        CRAB_BUY_PRICE: 150,
+        FOOD_NORMAL_PRICE: 400,
+        FOOD_PREMIUM_PRICE: 1500,
+        GROWTH_REQUIRED: 6,
+        DEBT
